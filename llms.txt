@@ -1,0 +1,36 @@
+# Pretalx Conferences Monitor with n8n
+
+> Importable n8n workflow and GitHub Action that run the Pretalx Conferences Scraper Apify Actor, keep public pretalx.com conferences inside a date window, filter by keyword and timezone, skip event slugs delivered in the last 365 days, and send a Slack digest with Google Sheets rows and an ICS calendar output.
+
+## Key facts
+
+- Workflow file: `workflows/pretalx-conferences-monitor.json`
+- Actor: https://apify.com/benthepythondev/pretalx-conferences-scraper
+- Business: apify, publisher benthepythondev
+- Purpose: monitor public pretalx.com conferences by date window, keyword and timezone, dedupe event slugs for 365 days, and deliver a sorted digest plus calendar output
+- Inputs: maxResults (1 to 1000, sent to the Actor), daysAhead (1 to 3650), keywords (comma-separated), timezone (exact IANA zone), includePast, onlyNew
+- Outputs: event_slug, event_title, event_url, date_from, date_to, timezone, is_public, days_until, duration_days, status, source, scraped_at
+- Deduplication: seen event slugs kept in n8n workflow static data or a JSON state file for 365 days
+- Deliveries: Slack incoming webhook, Google Sheets append, JSON rows and an ICS calendar file from the GitHub Action or CLI
+- Credentials: one Apify API token in a Header Auth credential. No pretalx login, pretalx API key, proxy, database or LLM key.
+- Price: Apify pay-per-event billing on the Actor page. On 17 December 2026 the Free plan event prices were $0.00005 per run start and $0.0025 per saved event; the Store page listed the Actor from $2.00 per 1,000 results.
+- Data source: public pretalx event API at https://pretalx.com/api/events/. pretalx.com robots.txt disallows /api/ for generic crawlers; this package wraps the already-listed Apify Actor and adds no new scraping code.
+- Licence of this package: MIT.
+
+## Files
+
+- [README.md](https://github.com/benthepythondev00/pretalx-conferences-scraper-n8n-workflow/blob/main/README.md): setup, watch settings, outputs, cost and FAQ
+- [pretalx-conferences-monitor.json](https://github.com/benthepythondev00/pretalx-conferences-scraper-n8n-workflow/blob/main/workflows/pretalx-conferences-monitor.json): importable n8n workflow
+- [action.yml](https://github.com/benthepythondev00/pretalx-conferences-scraper-n8n-workflow/blob/main/action.yml): composite GitHub Action
+- [run_pretalx_conferences.py](https://github.com/benthepythondev00/pretalx-conferences-scraper-n8n-workflow/blob/main/scripts/run_pretalx_conferences.py): standard-library Python runner with JSON, digest and ICS output
+- [real-run.json](https://github.com/benthepythondev00/pretalx-conferences-scraper-n8n-workflow/blob/main/examples/real-run.json): three real rows from the live Actor run on 17 December 2026
+
+## Links
+
+- Pretalx Conferences Scraper Actor: https://apify.com/benthepythondev/pretalx-conferences-scraper
+- Apify Actor runs API: https://docs.apify.com/api/v2/act-runs-post
+- n8n HTTP Request node: https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/
+- pretalx API documentation: https://docs.pretalx.org/api/fundamentals
+- pretalx public event list: https://pretalx.com/api/events/
+- pretalx terms: https://pretalx.com/p/terms/
+- GitHub Action metadata syntax: https://docs.github.com/en/actions/sharing-automations/creating-actions/metadata-syntax-for-github-actions

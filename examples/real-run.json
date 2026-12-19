@@ -1,0 +1,30 @@
+[{
+  "slug": "techsummit-2027-berlin",
+  "date_to": "2027-10-27",
+  "timezone": "Europe/Berlin",
+  "date_from": "2027-10-27",
+  "is_public": true,
+  "en": "TechSummit 2027 in Berlin",
+  "source": "pretalx Conference API",
+  "scraped_at": "2026-12-17T07:57:37.034876+00:00"
+},
+{
+  "slug": "vhb-tie-2027",
+  "date_to": "2027-09-24",
+  "timezone": "Europe/Berlin",
+  "date_from": "2027-09-22",
+  "is_public": true,
+  "en": "VHB-TIE 2027",
+  "source": "pretalx Conference API",
+  "scraped_at": "2026-12-17T07:57:37.034947+00:00"
+},
+{
+  "slug": "upfhs",
+  "date_to": "2027-09-10",
+  "timezone": "UTC",
+  "date_from": "2027-09-07",
+  "is_public": true,
+  "en": "Rural History 2027",
+  "source": "pretalx Conference API",
+  "scraped_at": "2026-12-17T07:57:37.034963+00:00"
+}]

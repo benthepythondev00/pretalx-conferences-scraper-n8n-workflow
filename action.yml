@@ -1,0 +1,85 @@
+name: Pretalx Conferences Scraper
+description: Run the Pretalx Conferences Scraper Apify Actor and save upcoming pretalx.com conference rows, a plain-text digest and an ICS calendar.
+author: benthepythondev
+branding:
+  icon: calendar
+  color: orange
+inputs:
+  apify_token:
+    description: Apify API token with permission to run Actors.
+    required: true
+  max_results:
+    description: Maximum Actor result rows to fetch (1 to 1000). The public pretalx event list is ordered by date descending, so 100 covers the current upcoming season.
+    required: false
+    default: '100'
+  days_ahead:
+    description: Keep conferences that start within this many days from today (1 to 3650).
+    required: false
+    default: '180'
+  keywords:
+    description: Comma-separated keywords matched against the event title or slug. Leave empty for all conferences.
+    required: false
+    default: ''
+  timezone:
+    description: Optional exact IANA timezone filter such as Europe/Berlin. Leave empty for all timezones.
+    required: false
+    default: ''
+  include_past:
+    description: Set to true to keep already ended conferences inside the returned rows.
+    required: false
+    default: 'false'
+  state_file:
+    description: JSON file remembering delivered event slugs for 365 days. Leave empty to disable deduplication.
+    required: false
+    default: pretalx-conferences-state.json
+  output_path:
+    description: File path for the JSON array of conference rows.
+    required: false
+    default: pretalx-conferences.json
+  ics_path:
+    description: File path for the ICS calendar of the returned conferences. Leave empty to skip the calendar.
+    required: false
+    default: pretalx-conferences.ics
+outputs:
+  count:
+    description: Number of saved conference rows returned.
+    value: ${{ steps.run.outputs.count }}
+  digest:
+    description: Plain-text digest of the returned conferences, ready for Slack or email.
+    value: ${{ steps.run.outputs.digest }}
+  output_path:
+    description: Path of the written JSON file.
+    value: ${{ steps.run.outputs.output_path }}
+  ics_path:
+    description: Path of the written ICS calendar when ics_path is set.
+    value: ${{ steps.run.outputs.ics_path }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        APIFY_TOKEN: ${{ inputs.apify_token }}
+        PRETALX_MAX_RESULTS: ${{ inputs.max_results }}
+        PRETALX_DAYS_AHEAD: ${{ inputs.days_ahead }}
+        PRETALX_KEYWORDS: ${{ inputs.keywords }}
+        PRETALX_TIMEZONE: ${{ inputs.timezone }}
+        PRETALX_INCLUDE_PAST: ${{ inputs.include_past }}
+        PRETALX_STATE_FILE: ${{ inputs.state_file }}
+        PRETALX_OUTPUT_PATH: ${{ inputs.output_path }}
+        PRETALX_ICS_PATH: ${{ inputs.ics_path }}
+      run: |
+        args=(
+          --output "${PRETALX_OUTPUT_PATH}"
+          --github-output "$GITHUB_OUTPUT"
+        )
+        if [ -n "${PRETALX_STATE_FILE}" ]; then
+          args+=(--state-file "${PRETALX_STATE_FILE}")
+        fi
+        if [ "${PRETALX_INCLUDE_PAST}" = "true" ]; then
+          args+=(--include-past)
+        fi
+        if [ -n "${PRETALX_ICS_PATH}" ]; then
+          args+=(--ics "${PRETALX_ICS_PATH}")
+        fi
+        python3 "${{ github.action_path }}/scripts/run_pretalx_conferences.py" "${args[@]}"

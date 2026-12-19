@@ -1,0 +1,36 @@
+{
+  "actor": "benthepythondev/pretalx-conferences-scraper",
+  "actor_id": "K339RUIVVOvxtIO6G",
+  "name": "pretalx-conferences-scraper",
+  "title": "Pretalx Conferences Scraper",
+  "description": "Collect pretalx Conference API records and export slug, date to, timezone, date from, is public, en as structured JSON, CSV or Excel data.",
+  "categories": [
+    "DEVELOPER_TOOLS",
+    "BUSINESS",
+    "AUTOMATION"
+  ],
+  "store_url": "https://apify.com/benthepythondev/pretalx-conferences-scraper",
+  "markdown_url": "https://apify.com/benthepythondev/pretalx-conferences-scraper.md",
+  "mcp_url": "https://mcp.apify.com/?tools=benthepythondev/pretalx-conferences-scraper",
+  "pricing_events": [
+    {
+      "event": "apify-actor-start",
+      "price_usd": 5e-05,
+      "title": "Actor Start",
+      "is_one_time": true
+    },
+    {
+      "event": "apify-default-dataset-item",
+      "price_usd": 0.0025,
+      "title": "result",
+      "is_one_time": false
+    }
+  ],
+  "upcoming_pricing": null,
+  "stats": {
+    "total_runs": 124,
+    "total_users": 2,
+    "monthly_users": 1
+  },
+  "generated_from": "https://api.apify.com/v2/acts/benthepythondev~pretalx-conferences-scraper"
+}

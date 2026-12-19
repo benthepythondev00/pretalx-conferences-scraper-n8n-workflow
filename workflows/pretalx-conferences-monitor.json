@@ -1,0 +1,318 @@
+{
+  "name": "Send upcoming Pretalx conferences digest to Slack and Sheets",
+  "nodes": [
+    {
+      "name": "Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -740,
+        -340
+      ],
+      "parameters": {
+        "width": 580,
+        "height": 440,
+        "content": "## Upcoming Pretalx conferences digest\n\nRuns the [Pretalx Conferences Scraper](https://apify.com/benthepythondev/pretalx-conferences-scraper) Actor on a schedule, keeps conferences inside a date window, filters by keyword and timezone, drops event slugs seen in the last 365 days, and sends a digest to Slack plus normalized Google Sheets rows.\n\n**Who it is for:** DevRel and community teams, event marketers, sponsorship and partnerships teams, conference researchers and open-source projects that track public pretalx.com conferences.\n\n**How it works:** set the date window, keywords and timezone below, attach an Apify token, run once to confirm rows, then activate the schedule. Seen event slugs live in n8n workflow static data, so no database is needed.\n\n**Requirements:** an Apify API token in a Header Auth credential with the header `Authorization: Bearer YOUR_APIFY_TOKEN`. Replace the Slack webhook and Google Sheet placeholders before activating. The public pretalx API needs no pretalx login or token.\n\nCosts come from Apify pay-per-event pricing on the Actor page: on 17 December 2026 the Store page listed the Actor from $2.00 per 1,000 results. Raise `maxResults` only when you need more rows, because filters and dedupe run after the Actor saves them."
+      }
+    },
+    {
+      "name": "Configure your watch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        -320
+      ],
+      "parameters": {
+        "width": 360,
+        "height": 250,
+        "content": "### 1. Configure your watch\nEdit **Set watch settings**. `maxResults` is sent to the Actor and defaults to 100, which covers the current upcoming season on pretalx.com. `daysAhead` keeps conferences that start within that many days from today. `keywords` is a comma-separated list matched against the event title or slug; leave it empty for all conferences. `timezone` is an optional exact IANA zone such as `Europe/Berlin`. `includePast` adds already ended conferences back when true, and `onlyNew` controls the 365-day slug dedupe."
+      }
+    },
+    {
+      "name": "Daily schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -440,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Set watch settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -200,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ptx000000001",
+              "name": "maxResults",
+              "value": 100,
+              "type": "number"
+            },
+            {
+              "id": "ptx000000002",
+              "name": "daysAhead",
+              "value": 180,
+              "type": "number"
+            },
+            {
+              "id": "ptx000000003",
+              "name": "keywords",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "ptx000000004",
+              "name": "timezone",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "ptx000000005",
+              "name": "includePast",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "ptx000000006",
+              "name": "onlyNew",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "ptx000000007",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOUR/WEBHOOK",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Authorize Apify",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        -320
+      ],
+      "parameters": {
+        "width": 360,
+        "height": 190,
+        "content": "### 2. Authorize Apify\nCreate an **HTTP Request** credential of type **Header Auth** with header name `Authorization` and value `Bearer YOUR_APIFY_TOKEN`. Select it on **Run Pretalx Conferences Scraper**. Never paste a token into the JSON export."
+      }
+    },
+    {
+      "name": "Run Pretalx Conferences Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        100,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/benthepythondev~pretalx-conferences-scraper/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ maxResults: Math.max(1, Math.min(1000, Number($json.maxResults) || 100)) }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "name": "Filter conferences",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        380,
+        -320
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 200,
+        "content": "### 3. Filter conferences\nThe Code node drops the Actor `no_results` marker, keeps conferences with `date_to` on or after today and `date_from` inside the `daysAhead` window, applies the keyword and timezone filters, skips slugs seen in the last 365 days, flattens fields, sorts by start date and builds the digest. If nothing matches it returns no items, so Slack and Sheets are skipped."
+      }
+    },
+    {
+      "name": "Filter conferences and build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const settings = $('Set watch settings').first().json;\nconst input = $input.all().map((item) => item.json);\nconst rows = [];\nfor (const entry of input) {\n  if (Array.isArray(entry)) {\n    for (const row of entry) rows.push(row);\n  } else if (entry && typeof entry === 'object') {\n    rows.push(entry);\n  }\n}\nconst clean = (value) => value === null || value === undefined ? '' : String(value).trim();\nconst toInt = (value, fallback) => {\n  const n = Number(value);\n  return Number.isFinite(n) ? Math.trunc(n) : fallback;\n};\nconst today = new Date().toISOString().slice(0, 10);\nconst todayMs = Date.parse(today + 'T00:00:00Z');\nconst daysAhead = Math.max(1, Math.min(3650, toInt(settings.daysAhead, 180)));\nconst cutoff = new Date(todayMs + daysAhead * 86400000).toISOString().slice(0, 10);\nconst includePast = settings.includePast === true;\nconst onlyNew = settings.onlyNew !== false;\nconst keywordText = clean(settings.keywords);\nconst keywords = keywordText.split(',').map((term) => term.trim().toLowerCase()).filter(Boolean);\nconst tzFilter = clean(settings.timezone).toLowerCase();\nconst staticData = $getWorkflowStaticData('global');\nconst seen = staticData.pretalxSeen && typeof staticData.pretalxSeen === 'object' ? staticData.pretalxSeen : {};\nconst now = Date.now();\nconst cutoffSeen = now - 365 * 24 * 60 * 60 * 1000;\nfor (const [slug, ts] of Object.entries(seen)) {\n  if (!ts || ts < cutoffSeen) delete seen[slug];\n}\nconst titleOf = (row) => {\n  let title = clean(row.en);\n  if (!title && row.name && typeof row.name === 'object' && !Array.isArray(row.name)) {\n    title = clean(row.name.en) || clean(Object.values(row.name).find((value) => typeof value === 'string' && value.trim()));\n  } else if (!title && typeof row.name === 'string') {\n    title = clean(row.name);\n  }\n  if (!title) title = clean(row.title);\n  return title || 'Untitled event';\n};\nconst parseDate = (value) => {\n  const text = clean(value).slice(0, 10);\n  return /^\\d{4}-\\d{2}-\\d{2}$/.test(text) && !Number.isNaN(Date.parse(text + 'T00:00:00Z')) ? text : '';\n};\nconst fresh = [];\nconst seenSlugs = new Set();\nfor (const row of rows) {\n  if (!row || row.status === 'no_results') continue;\n  const slug = clean(row.slug);\n  if (!slug || seenSlugs.has(slug)) continue;\n  const dateFrom = parseDate(row.date_from);\n  if (!dateFrom) continue;\n  let dateTo = parseDate(row.date_to) || dateFrom;\n  if (dateTo < dateFrom) dateTo = dateFrom;\n  if (!includePast && dateTo < today) continue;\n  if (dateFrom > cutoff) continue;\n  const timezone = clean(row.timezone);\n  if (tzFilter && timezone.toLowerCase() !== tzFilter) continue;\n  const title = titleOf(row);\n  const haystack = (title + ' ' + slug).toLowerCase();\n  if (keywords.length && !keywords.some((term) => haystack.includes(term))) continue;\n  if (onlyNew && seen[slug]) continue;\n  seenSlugs.add(slug);\n  const startMs = Date.parse(dateFrom + 'T00:00:00Z');\n  const endMs = Date.parse(dateTo + 'T00:00:00Z');\n  const daysUntil = Math.round((startMs - todayMs) / 86400000);\n  const durationDays = Math.max(1, Math.round((endMs - startMs) / 86400000) + 1);\n  const status = dateTo < today ? 'past' : (dateFrom > today ? 'upcoming' : 'ongoing');\n  seen[slug] = now;\n  fresh.push({\n    event_slug: slug,\n    event_title: title,\n    event_url: `https://pretalx.com/${encodeURIComponent(slug)}/`,\n    date_from: dateFrom,\n    date_to: dateTo,\n    timezone,\n    is_public: row.is_public === true,\n    days_until: daysUntil,\n    duration_days: durationDays,\n    status,\n    source: clean(row.source) || 'pretalx conference API',\n    scraped_at: clean(row.scraped_at),\n  });\n}\nstaticData.pretalxSeen = seen;\nif (!fresh.length) return [];\nfresh.sort((a, b) => a.date_from.localeCompare(b.date_from) || a.event_title.toLowerCase().localeCompare(b.event_title.toLowerCase()) || a.event_slug.localeCompare(b.event_slug));\nconst scopeParts = [`next ${daysAhead} days`];\nif (keywordText) scopeParts.push(`keywords: ${keywordText}`);\nif (clean(settings.timezone)) scopeParts.push(`timezone: ${clean(settings.timezone)}`);\nif (includePast) scopeParts.push('include past');\nconst plural = fresh.length === 1 ? 'conference' : 'conferences';\nconst lines = fresh.map((conference, index) => {\n  const dates = conference.date_from === conference.date_to ? conference.date_from : `${conference.date_from} to ${conference.date_to}`;\n  const meta = [dates, conference.timezone || 'timezone unknown', conference.event_url].join(' | ');\n  return `${index + 1}. ${conference.event_title}\\n${meta}`;\n});\nconst digest = `Pretalx conferences: ${fresh.length} ${plural} (${scopeParts.join(' | ')})\\n\\n${lines.join('\\n\\n')}\\n\\nPowered by https://apify.com/benthepythondev/pretalx-conferences-scraper`;\nreturn [{ json: { count: fresh.length, subject: `Pretalx conference monitor: ${fresh.length} ${plural}`, digest, slackWebhookUrl: settings.slackWebhookUrl, keywords: keywordText, timezone: clean(settings.timezone), conferences: fresh } }];"
+      }
+    },
+    {
+      "name": "Send Slack digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": {{ JSON.stringify($json.subject + '\\n\\n' + $json.digest) }}\n}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "name": "Split conference rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        720,
+        120
+      ],
+      "parameters": {
+        "fieldToSplitOut": "conferences",
+        "options": {}
+      }
+    },
+    {
+      "name": "Append to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1000,
+        120
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Pretalx Conferences"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Deliver the digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        660,
+        290
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 140,
+        "content": "### 4. Deliver the digest\nReplace the Slack webhook URL in **Set watch settings** and the Google Sheet ID on **Append to Google Sheets**. Both destinations receive the same conferences; disable either node if you only need one. The GitHub Action in this repository writes the same rows plus an ICS calendar file."
+      }
+    }
+  ],
+  "connections": {
+    "Daily schedule": {
+      "main": [
+        [
+          {
+            "node": "Set watch settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set watch settings": {
+      "main": [
+        [
+          {
+            "node": "Run Pretalx Conferences Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Pretalx Conferences Scraper": {
+      "main": [
+        [
+          {
+            "node": "Filter conferences and build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter conferences and build digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack digest",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split conference rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split conference rows": {
+      "main": [
+        [
+          {
+            "node": "Append to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "pretalx-conferences-monitor-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
